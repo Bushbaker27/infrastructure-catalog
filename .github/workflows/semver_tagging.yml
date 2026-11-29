@@ -1,0 +1,60 @@
+name: "SemVer Tagging"
+run-name: "📌 Versions for PR #${{ github.event.pull_request.number }}"
+
+# PRs: every changed modules/<x>, units/<x>, stacks/<x> must bump its version.txt to an unreleased version.
+# Merge: tags <type>/<name>/<version> plus a floating <type>/<name>/v<major>.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+
+permissions:
+  contents: write
+
+jobs:
+  version:
+    if: ${{ github.event.action != 'closed' || github.event.pull_request.merged }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.merged && github.event.pull_request.merge_commit_sha || github.event.pull_request.head.sha }}
+
+      - name: "🔍 Verify and tag"
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          MERGED: ${{ github.event.pull_request.merged }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          dirs=$(git diff --name-only "${BASE_SHA}...${HEAD_SHA}" -- modules units stacks \
+            | grep -E '^(modules|units|stacks)/[^/]+/.+\.(tf|hcl|txt|sh|tpl|json|yaml)$' \
+            | cut -d/ -f1-2 | sort -u || true)
+          [[ -n "$dirs" ]] || { echo "No catalog components changed."; exit 0; }
+
+          errors=0
+          for dir in $dirs; do
+            [[ -d "$dir" ]] || { echo "::notice::$dir was removed, nothing to tag."; continue; }
+            version=$(tr -d '[:space:]' < "$dir/version.txt")
+            if [[ ! "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error file=$dir/version.txt::'$version' is not vMAJOR.MINOR.PATCH"; errors=1
+            elif [[ "$MERGED" != "true" ]] && git rev-parse -q --verify "refs/tags/$dir/$version" >/dev/null; then
+              echo "::error file=$dir/version.txt::$dir changed but $dir/$version is already released. Bump version.txt."; errors=1
+            fi
+          done
+          (( errors == 0 )) || exit 1
+          [[ "$MERGED" == "true" ]] || { echo "Versions OK:"; echo "$dirs"; exit 0; }
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for dir in $dirs; do
+            [[ -d "$dir" ]] || continue
+            version=$(tr -d '[:space:]' < "$dir/version.txt")
+            major="${version%%.*}"
+            git tag -a "$dir/$version" -m "Release $dir/$version via PR #$PR"
+            git tag -f -a "$dir/$major" -m "Floating $dir/$major -> $dir/$version"
+            git push origin "refs/tags/$dir/$version"
+            git push -f origin "refs/tags/$dir/$major"
+            echo "Tagged $dir/$version ($dir/$major)"
+          done
