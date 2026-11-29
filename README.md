@@ -9,6 +9,15 @@ units/     # Terragrunt wrappers: wire values/dependencies into a module.
 stacks/    # Compositions of units.
 ```
 
+## Standards
+
+- Prefer [terraform-aws-modules](https://registry.terraform.io/namespaces/terraform-aws-modules). If a unit only maps
+  values to one community module's inputs, point the unit straight at it (`tfr:///terraform-aws-modules/<name>/aws?version=x.y.z`)
+  and write no module.
+- Write a module only to compose several modules/resources (e.g. `static-site`), or when no community module exists
+  (`org-account`, `cognito-spa-auth`).
+- Pin community module versions exactly.
+
 ## Versioning
 
 Every component has a `version.txt` (`vMAJOR.MINOR.PATCH`). A PR that changes a component must bump it.

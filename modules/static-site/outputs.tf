@@ -1,14 +1,14 @@
 output "url" {
   description = "https URL of the site (CloudFront default domain)."
-  value       = "https://${aws_cloudfront_distribution.this.domain_name}"
+  value       = "https://${module.cdn.cloudfront_distribution_domain_name}"
 }
 
 output "bucket_name" {
   description = "Bucket to upload the build into."
-  value       = aws_s3_bucket.this.id
+  value       = module.bucket.s3_bucket_id
 }
 
 output "distribution_id" {
   description = "CloudFront distribution id, for cache invalidations."
-  value       = aws_cloudfront_distribution.this.id
+  value       = module.cdn.cloudfront_distribution_id
 }
