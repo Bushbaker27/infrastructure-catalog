@@ -48,13 +48,25 @@ jobs:
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Re-runnable: existing tags are skipped, and everything goes up in one atomic push,
+          # so a failed push leaves no half-tagged release.
+          refs=()
           for dir in $dirs; do
             [[ -d "$dir" ]] || continue
             version=$(tr -d '[:space:]' < "$dir/version.txt")
             major="${version%%.*}"
+            if git rev-parse -q --verify "refs/tags/$dir/$version" >/dev/null; then
+              echo "::notice::$dir/$version already exists, skipping."
+              continue
+            fi
             git tag -a "$dir/$version" -m "Release $dir/$version via PR #$PR"
             git tag -f -a "$dir/$major" -m "Floating $dir/$major -> $dir/$version"
-            git push origin "refs/tags/$dir/$version"
-            git push -f origin "refs/tags/$dir/$major"
-            echo "Tagged $dir/$version ($dir/$major)"
+            refs+=("refs/tags/$dir/$version" "+refs/tags/$dir/$major")
           done
+          (( ${#refs[@]} > 0 )) || { echo "Nothing new to tag."; exit 0; }
+          for attempt in 1 2 3; do
+            git push --atomic origin "${refs[@]}" && break
+            (( attempt < 3 )) || exit 1
+            echo "::warning::tag push failed (attempt $attempt), retrying"; sleep $((attempt * 5))
+          done
+          printf 'Tagged %s\n' "${refs[@]}"
