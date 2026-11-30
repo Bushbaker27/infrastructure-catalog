@@ -25,16 +25,26 @@ inputs = {
   versioning                            = local.versioning ? { enabled = true } : {}
   attach_deny_insecure_transport_policy = true
 
-  lifecycle_rule = [merge(
-    {
-      id                                     = "cleanup"
-      enabled                                = true
-      filter                                 = {}
-      abort_incomplete_multipart_upload_days = 7
-    },
-    # Undo window for deleted/overwritten objects.
-    local.versioning ? { noncurrent_version_expiration = { noncurrent_days = try(values.noncurrent_version_days, 30) } } : {},
-  )]
+  lifecycle_rule = concat(
+    [merge(
+      {
+        id                                     = "cleanup"
+        enabled                                = true
+        filter                                 = {}
+        abort_incomplete_multipart_upload_days = 7
+      },
+      # Undo window for deleted/overwritten objects.
+      local.versioning ? { noncurrent_version_expiration = { noncurrent_days = try(values.noncurrent_version_days, 30) } } : {},
+    )],
+    # Optional: move rarely read objects to Glacier Instant Retrieval (~80% cheaper storage, still millisecond reads,
+    # but $0.03/GB to read, 90-day minimum charge and objects under 128 KB billed as 128 KB).
+    try(values.archive, null) == null ? [] : [{
+      id         = "archive"
+      enabled    = true
+      filter     = { prefix = try(values.archive.prefix, "") }
+      transition = [{ days = try(values.archive.days, 30), storage_class = "GLACIER_IR" }]
+    }],
+  )
 
   # dependency outputs are not readable from locals, so the origin list is built here.
   cors_rule = local.has_cors ? [{

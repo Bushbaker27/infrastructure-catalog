@@ -11,5 +11,6 @@ incomplete multipart uploads are cleaned up after 7 days. Not `force_destroy`.
 | `noncurrent_version_days` | no | Undo window for deletes when versioned. Default `30`. |
 | `cors_site_path` | no | Path to a `static-site` unit; its URL is allowed for CORS. |
 | `extra_cors_origins` | no | More origins, e.g. `http://localhost:5173`. |
+| `archive` | no | `{ prefix = "users/", days = 30 }`: move objects under `prefix` to Glacier Instant Retrieval after `days`. Reads cost $0.03/GB and there is a 90-day minimum charge, so keep often-read objects (thumbnails) outside `prefix`. |
 
 Outputs: the module's, e.g. `s3_bucket_id`, `s3_bucket_arn`.
