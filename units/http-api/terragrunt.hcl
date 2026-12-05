@@ -12,8 +12,10 @@ dependency "function" {
   mock_outputs = { lambda_function_arn = "arn:aws:lambda:us-east-1:000000000000:function:mock" }
 }
 
+# Token issuer: a cognito-spa-auth unit in this stack (auth_path), or a pool in another account (jwt = { issuer, audience }).
 dependency "auth" {
-  config_path = values.auth_path
+  enabled     = try(values.auth_path, null) != null
+  config_path = try(values.auth_path, "../auth")
   mock_outputs = {
     issuer    = "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_mock"
     client_id = "mock"
@@ -25,14 +27,25 @@ dependency "site" {
   mock_outputs = { url = "https://mock.cloudfront.net" }
 }
 
+# Optional ordering, e.g. after = ["../zone"] when the domain's zone is created in the same stack.
+dependencies {
+  paths = try(values.after, [])
+}
+
+locals {
+  has_domain = try(values.domain, null) != null
+}
+
 inputs = {
   name          = values.name
   protocol_type = "HTTP"
 
-  # No custom domain yet: use the execute-api endpoint.
-  create_domain_name    = false
-  create_domain_records = false
-  create_certificate    = false
+  # Optional custom domain (zone in this account). Turning it on disables the execute-api endpoint.
+  create_domain_name    = local.has_domain
+  create_domain_records = local.has_domain
+  create_certificate    = local.has_domain
+  domain_name           = try(values.domain.name, "")
+  hosted_zone_name      = try(values.domain.zone_name, null)
 
   cors_configuration = {
     allow_origins = concat([dependency.site.outputs.url], try(values.extra_cors_origins, []))
@@ -47,8 +60,8 @@ inputs = {
       authorizer_type  = "JWT"
       identity_sources = ["$request.header.Authorization"]
       jwt_configuration = {
-        issuer   = dependency.auth.outputs.issuer
-        audience = [dependency.auth.outputs.client_id]
+        issuer   = try(values.jwt.issuer, dependency.auth.outputs.issuer)
+        audience = try(values.jwt.audience, [dependency.auth.outputs.client_id])
       }
     }
   }
