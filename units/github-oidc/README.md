@@ -4,7 +4,7 @@
 unit "github_oidc" {
   source = "git::https://github.com/Bushbaker27/infrastructure-catalog.git//units/github-oidc?ref=units/github-oidc/v1.0.0"
   path   = "github-oidc"
-  values = { repositories = ["Bushbaker27/ephermed"] }
+  values = { repositories = ["Bushbaker27@71279551/ephermed@1059774761"] } # as in the token sub claim
 }
 ```
 
