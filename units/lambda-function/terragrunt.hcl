@@ -17,9 +17,23 @@ dependency "bucket" {
   }
 }
 
+# Optional: one DynamoDB table (dynamodb-table unit), passed as TABLE.
+dependency "table" {
+  enabled     = try(values.table_path, null) != null
+  config_path = try(values.table_path, "../table")
+  mock_outputs = {
+    dynamodb_table_id  = "mock"
+    dynamodb_table_arn = "arn:aws:dynamodb:us-east-1:000000000000:table/mock"
+  }
+}
+
 locals {
   root       = include.root.locals
   has_bucket = try(values.bucket_path, null) != null
+  has_table  = try(values.table_path, null) != null
+  # Object-level actions on the bucket; ListBucket is added when s3:ListBucket is in the list.
+  bucket_actions = try(values.bucket_actions, ["s3:ListBucket", "s3:GetObject", "s3:PutObject", "s3:DeleteObject"])
+  table_actions  = try(values.table_actions, ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"])
 }
 
 inputs = {
@@ -37,15 +51,23 @@ inputs = {
   environment_variables = merge(
     try(values.environment, {}),
     local.has_bucket ? { BUCKET = dependency.bucket.outputs.s3_bucket_id } : {},
+    local.has_table ? { TABLE = dependency.table.outputs.dynamodb_table_id } : {},
   )
 
-  attach_policy_json = local.has_bucket
-  policy_json = local.has_bucket ? jsonencode({
+  attach_policy_json = local.has_bucket || local.has_table
+  policy_json = local.has_bucket || local.has_table ? jsonencode({
     Version = "2012-10-17"
-    Statement = [
-      { Effect = "Allow", Action = ["s3:ListBucket"], Resource = dependency.bucket.outputs.s3_bucket_arn },
-      { Effect = "Allow", Action = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"], Resource = "${dependency.bucket.outputs.s3_bucket_arn}/*" },
-    ]
+    Statement = concat(
+      local.has_bucket && contains(local.bucket_actions, "s3:ListBucket") ? [
+        { Effect = "Allow", Action = ["s3:ListBucket"], Resource = dependency.bucket.outputs.s3_bucket_arn },
+      ] : [],
+      local.has_bucket && length(setsubtract(local.bucket_actions, ["s3:ListBucket"])) > 0 ? [
+        { Effect = "Allow", Action = [for a in local.bucket_actions : a if a != "s3:ListBucket"], Resource = "${dependency.bucket.outputs.s3_bucket_arn}/*" },
+      ] : [],
+      local.has_table ? [
+        { Effect = "Allow", Action = local.table_actions, Resource = dependency.table.outputs.dynamodb_table_arn },
+      ] : [],
+    )
   }) : null
 
   # shortcut: any HTTP API in this account may invoke the function (avoids a lambda <-> api unit cycle);

@@ -1,6 +1,6 @@
 output "url" {
-  description = "https URL of the site (CloudFront default domain)."
-  value       = "https://${module.cdn.cloudfront_distribution_domain_name}"
+  description = "https URL of the site (custom domain if set, else the CloudFront domain)."
+  value       = "https://${local.custom ? var.domain.name : module.cdn.cloudfront_distribution_domain_name}"
 }
 
 output "bucket_name" {

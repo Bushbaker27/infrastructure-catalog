@@ -12,7 +12,10 @@ PATH. arm64, 30-day log retention.
 | `runtime` | no | Default `python3.13`. |
 | `memory_size` / `timeout` | no | Default `256` / `10`. |
 | `environment` | no | Extra env vars. |
-| `bucket_path` | no | Path to an `s3-bucket` unit: grants list/get/put/delete and sets `BUCKET`. |
+| `bucket_path` | no | Path to an `s3-bucket` unit; sets `BUCKET`. |
+| `bucket_actions` | no | Granted on that bucket. Default `["s3:ListBucket", "s3:GetObject", "s3:PutObject", "s3:DeleteObject"]`. |
+| `table_path` | no | Path to a `dynamodb-table` unit; sets `TABLE`. |
+| `table_actions` | no | Granted on that table. Default `["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"]`. |
 | `allow_api_gateway` | no | Let HTTP APIs in this account invoke the function. |
 
 Outputs: the module's, e.g. `lambda_function_arn`, `lambda_function_name`.

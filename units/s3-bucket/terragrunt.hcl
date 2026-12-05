@@ -25,6 +25,18 @@ inputs = {
   versioning                            = local.versioning ? { enabled = true } : {}
   attach_deny_insecure_transport_policy = true
 
+  # Default is SSE-S3. sse_kms = true uses SSE-KMS with kms_key_arn, or the AWS managed aws/s3 key when unset.
+  # Bucket keys cut KMS request charges by ~99%.
+  server_side_encryption_configuration = try(values.sse_kms, false) ? {
+    rule = {
+      apply_server_side_encryption_by_default = {
+        sse_algorithm     = "aws:kms"
+        kms_master_key_id = try(values.kms_key_arn, null)
+      }
+      bucket_key_enabled = true
+    }
+  } : {}
+
   lifecycle_rule = concat(
     [merge(
       {
@@ -35,6 +47,8 @@ inputs = {
       },
       # Undo window for deleted/overwritten objects.
       local.versioning ? { noncurrent_version_expiration = { noncurrent_days = try(values.noncurrent_version_days, 30) } } : {},
+      # Optional: delete current objects after N days (ephemeral data).
+      try(values.expiration_days, null) == null ? {} : { expiration = { days = values.expiration_days } },
     )],
     # Optional: move rarely read objects to Glacier Instant Retrieval (~80% cheaper storage, still millisecond reads,
     # but $0.03/GB to read, 90-day minimum charge and objects under 128 KB billed as 128 KB).
