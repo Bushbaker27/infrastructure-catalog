@@ -28,3 +28,9 @@ variable "sso_permission_set_name" {
   type        = string
   default     = "AdministratorAccess"
 }
+
+variable "sso_group_name" {
+  description = "Identity Center group to also grant sso_permission_set_name in the new account. null = user only."
+  type        = string
+  default     = null
+}

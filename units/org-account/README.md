@@ -9,6 +9,7 @@ Wraps [`modules/org-account`](../../modules/org-account). Apply from the managem
 | `sso_user_name` | yes | Identity Center user to grant access. |
 | `parent_id` | no | OU id; default org root. |
 | `sso_permission_set_name` | no | Default `AdministratorAccess`. |
+| `sso_group_name` | no | Group to also assign, e.g. `Administrators`. |
 
 ```hcl
 unit "account_example" {
