@@ -15,5 +15,6 @@ Default throttling (10 rps / 20 burst for the whole API) caps cost.
 | `extra_cors_origins` | no | e.g. `http://localhost:5173`. |
 | `throttle_rate` / `throttle_burst` | no | Default `10` / `20`. |
 | `domain` | no | `{ name = "api.example.com", zone_name = "example.com" }`: regional certificate + alias records; disables the execute-api URL. |
+| `after` | no | Unit paths to apply first, e.g. `["../zone"]`. |
 
 Outputs: the module's, e.g. `stage_invoke_url`, `api_id`.

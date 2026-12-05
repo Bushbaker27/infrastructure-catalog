@@ -27,6 +27,11 @@ dependency "site" {
   mock_outputs = { url = "https://mock.cloudfront.net" }
 }
 
+# Optional ordering, e.g. after = ["../zone"] when the domain's zone is created in the same stack.
+dependencies {
+  paths = try(values.after, [])
+}
+
 locals {
   has_domain = try(values.domain, null) != null
 }
