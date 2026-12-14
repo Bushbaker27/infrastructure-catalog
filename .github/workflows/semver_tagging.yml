@@ -28,8 +28,12 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
-          dirs=$(git diff --name-only "${BASE_SHA}...${HEAD_SHA}" -- modules units stacks \
-            | grep -E '^(modules|units|stacks)/[^/]+/.+\.(tf|hcl|txt|sh|tpl|json|yaml)$' \
+          # On merge the head branch is already deleted (delete_branch_on_merge), so HEAD_SHA is
+          # unreachable; diff the checked-out squash commit against its parent instead.
+          range="${BASE_SHA}...${HEAD_SHA}"
+          [[ "$MERGED" == "true" ]] && range="HEAD^...HEAD"
+          changed=$(git diff --name-only "$range" -- modules units stacks)
+          dirs=$(grep -E '^(modules|units|stacks)/[^/]+/.+\.(tf|hcl|txt|sh|tpl|json|yaml)$' <<<"$changed" \
             | cut -d/ -f1-2 | sort -u || true)
           [[ -n "$dirs" ]] || { echo "No catalog components changed."; exit 0; }
 
