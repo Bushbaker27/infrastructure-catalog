@@ -80,11 +80,13 @@ resource "aws_cognito_user_pool_client" "this" {
 # Login page: <domain_prefix>.auth.<region>.amazoncognito.com, or custom_domain (e.g. login.example.com).
 locals {
   custom = var.custom_domain != null
+  # Default zone: the parent of the login name (login.example.com -> example.com).
+  zone_name = local.custom ? coalesce(var.custom_domain.zone_name, regex("^[^.]+\\.(.+)$", var.custom_domain.name)[0]) : null
 }
 
 data "aws_route53_zone" "this" {
   count = local.custom ? 1 : 0
-  name  = var.custom_domain.zone_name
+  name  = local.zone_name
 }
 
 # Cognito custom domains are served by CloudFront, so the certificate must live in us-east-1.
@@ -99,23 +101,11 @@ module "certificate" {
   validation_method  = "DNS"
 }
 
-# Cognito refuses a custom domain whose parent name has no A record. Optional placeholder for a bare apex.
-resource "aws_route53_record" "parent" {
-  count   = try(var.custom_domain.create_parent_record, false) ? 1 : 0
-  zone_id = data.aws_route53_zone.this[0].zone_id
-  name    = regex("^[^.]+\\.(.+)$", var.custom_domain.name)[0]
-  type    = "A"
-  ttl     = 300
-  records = ["192.0.2.1"] # shortcut: TEST-NET placeholder (RFC 5737), replace with a real site when the apex gets one
-}
-
 resource "aws_cognito_user_pool_domain" "this" {
   domain                = local.custom ? var.custom_domain.name : var.domain_prefix
   certificate_arn       = local.custom ? module.certificate.acm_certificate_arn : null
   user_pool_id          = aws_cognito_user_pool.this.id
   managed_login_version = 1 # classic hosted UI; version 2 needs a branding resource
-
-  depends_on = [aws_route53_record.parent]
 }
 
 resource "aws_route53_record" "login" {

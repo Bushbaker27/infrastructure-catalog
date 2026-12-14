@@ -8,6 +8,11 @@ terraform {
   update_source_with_cas = true
 }
 
+# Optional ordering, e.g. after = ["../../records/example.com"] when that unit gives the parent name its record.
+dependencies {
+  paths = try(values.after, [])
+}
+
 inputs = {
   name              = values.name
   clients           = values.clients
