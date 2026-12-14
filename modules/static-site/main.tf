@@ -40,12 +40,25 @@ module "cdn" {
     }
   }
 
-  origin = {
-    s3 = {
-      domain_name               = module.bucket.s3_bucket_bucket_regional_domain_name
-      origin_access_control_key = "s3"
-    }
-  }
+  origin = merge(
+    {
+      s3 = {
+        domain_name               = module.bucket.s3_bucket_bucket_regional_domain_name
+        origin_access_control_key = "s3"
+      }
+    },
+    local.api ? {
+      api = {
+        domain_name          = trimprefix(var.api_endpoint, "https://")
+        custom_origin_config = { http_port = 80, https_port = 443, origin_protocol_policy = "https-only" }
+      }
+    } : {},
+  )
+
+  cloudfront_functions = merge(
+    var.spa_fallback ? { "${var.name}-spa" = { comment = "SPA fallback to /index.html", code = file("${path.module}/functions/spa.js") } } : {},
+    local.api ? { "${var.name}-api" = { comment = "Strip the /api prefix", code = file("${path.module}/functions/api.js") } } : {},
+  )
 
   default_cache_behavior = {
     target_origin_id           = "s3"
@@ -53,8 +66,22 @@ module "cdn" {
     allowed_methods            = ["GET", "HEAD"]
     cached_methods             = ["GET", "HEAD"]
     cache_policy_id            = "658327ea-f89d-4fab-a63d-7e88639e58f6" # AWS managed "CachingOptimized"
-    response_headers_policy_id = "67f7725c-6f97-4210-82d7-5512b31e9d03" # AWS managed "SecurityHeadersPolicy": HSTS, nosniff, frame DENY, referrer
+    response_headers_policy_id = local.security_headers
+    function_association       = var.spa_fallback ? { viewer-request = { function_key = "${var.name}-spa" } } : null
   }
+
+  # Same-origin API: no CORS, no preflights, no separate api.<domain> certificate or records.
+  ordered_cache_behavior = local.api ? [{
+    path_pattern               = "/api/*"
+    target_origin_id           = "api"
+    viewer_protocol_policy     = "https-only"
+    allowed_methods            = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
+    cached_methods             = ["GET", "HEAD"]
+    cache_policy_id            = "4135ea2d-6df8-44a3-9df3-4b5a84be39ad" # AWS managed "CachingDisabled"
+    origin_request_policy_id   = "b689b0a8-53d0-40ab-baf2-68738e2966ac" # AWS managed "AllViewerExceptHostHeader": forwards Authorization
+    response_headers_policy_id = local.security_headers
+    function_association       = { viewer-request = { function_key = "${var.name}-api" } }
+  }] : []
 
   aliases = local.custom ? [var.domain.name] : null
   viewer_certificate = local.custom ? {
@@ -63,21 +90,18 @@ module "cdn" {
     } : {
     cloudfront_default_certificate = true
   }
-
-  # Client-side routes (/transfers, /auth/callback) have no object in the bucket; serve the app instead.
-  custom_error_response = var.spa_fallback ? [
-    for code in [403, 404] : { error_code = code, response_code = 200, response_page_path = "/index.html", error_caching_min_ttl = 0 }
-  ] : null
 }
 
 # Optional custom domain: us-east-1 certificate (CloudFront requirement) and A/AAAA aliases in a zone in this account.
 locals {
-  custom = var.domain != null
+  custom           = var.domain != null
+  api              = var.api_endpoint != null
+  security_headers = "67f7725c-6f97-4210-82d7-5512b31e9d03" # AWS managed "SecurityHeadersPolicy": HSTS, nosniff, frame DENY, referrer
 }
 
 data "aws_route53_zone" "this" {
   count = local.custom ? 1 : 0
-  name  = var.domain.zone_name
+  name  = coalesce(var.domain.zone_name, var.domain.name) # default: the site sits at its own zone's apex
 }
 
 module "certificate" {

@@ -22,8 +22,10 @@ dependency "auth" {
   }
 }
 
+# Optional CORS origin. Not needed when the site serves this API on its own domain (static-site api_path).
 dependency "site" {
-  config_path  = values.site_path
+  enabled      = try(values.site_path, null) != null
+  config_path  = try(values.site_path, "../site")
   mock_outputs = { url = "https://mock.cloudfront.net" }
 }
 
@@ -47,8 +49,9 @@ inputs = {
   domain_name           = try(values.domain.name, "")
   hosted_zone_name      = try(values.domain.zone_name, null)
 
-  cors_configuration = {
-    allow_origins = concat([dependency.site.outputs.url], try(values.extra_cors_origins, []))
+  # No origins (same-origin API) = no CORS configuration.
+  cors_configuration = length(concat(try([dependency.site.outputs.url], []), try(values.extra_cors_origins, []))) == 0 ? null : {
+    allow_origins = concat(try([dependency.site.outputs.url], []), try(values.extra_cors_origins, []))
     allow_methods = ["GET", "POST", "PUT", "DELETE"]
     allow_headers = ["authorization", "content-type"]
     max_age       = 3600
@@ -66,7 +69,7 @@ inputs = {
     }
   }
 
-  # Explicit routes, not ANY /{proxy+}: CORS preflight (OPTIONS) must not hit the JWT authorizer.
+  # Explicit routes, not ANY /{proxy+}: a CORS preflight (OPTIONS), if any, must not hit the JWT authorizer.
   routes = { for route in values.routes : route => {
     authorization_type = "JWT"
     authorizer_key     = "cognito"

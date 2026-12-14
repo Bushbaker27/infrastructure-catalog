@@ -22,11 +22,10 @@ variable "domain_prefix" {
 }
 
 variable "custom_domain" {
-  description = "Custom login domain, e.g. { name = \"login.example.com\", zone_name = \"example.com\" }. The zone must be in this account."
+  description = "Custom login domain, e.g. { name = \"login.example.com\" }. zone_name defaults to the parent of name; the zone must be in this account and the parent name must already resolve (Cognito checks)."
   type = object({
-    name                 = string
-    zone_name            = string
-    create_parent_record = optional(bool, false)
+    name      = string
+    zone_name = optional(string)
   })
   default = null
 }

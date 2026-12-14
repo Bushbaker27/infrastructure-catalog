@@ -12,8 +12,9 @@ Upload the build output yourself (`aws s3 sync`) and invalidate `distribution_id
 |-------|------|---------|-------------|
 | `name` | `string` | | Bucket name. |
 | `price_class` | `string` | `PriceClass_100` | CloudFront price class. |
-| `domain` | `object({ name, zone_name })` | `null` | Custom domain; zone must be in this account. Adds a us-east-1 certificate and A/AAAA aliases. |
-| `spa_fallback` | `bool` | `false` | Serve `/index.html` for missing paths (client-side routing). |
+| `domain` | `object({ name, zone_name })` | `null` | Custom domain; zone must be in this account (`zone_name` defaults to `name`). Adds a us-east-1 certificate and A/AAAA aliases. |
+| `spa_fallback` | `bool` | `false` | Serve `/index.html` for paths without a file extension (client-side routing), via a CloudFront Function on the S3 behavior only. |
+| `api_endpoint` | `string` | `null` | HTTP API to serve at `/api/*` on the same domain (prefix stripped, no caching, all headers but Host forwarded). The frontend calls `/api/...`, so no CORS. |
 
 | Output | Description |
 |--------|-------------|
