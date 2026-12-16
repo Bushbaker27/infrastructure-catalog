@@ -12,7 +12,10 @@ inputs = {
   billing_mode = "PAY_PER_REQUEST" # no idle cost
   hash_key     = values.hash_key
   range_key    = try(values.range_key, null)
-  attributes   = values.attributes
+  attributes   = values.attributes # every key attribute, the indexes' included
+  # Optional: [{ name, hash_key, range_key, projection_type = "ALL" | "KEYS_ONLY" | "INCLUDE", non_key_attributes }].
+  # Items without an index's key attributes are left out of it (a sparse index).
+  global_secondary_indexes = try(values.global_secondary_indexes, [])
 
   ttl_enabled        = try(values.ttl_attribute, null) != null
   ttl_attribute_name = try(values.ttl_attribute, "")

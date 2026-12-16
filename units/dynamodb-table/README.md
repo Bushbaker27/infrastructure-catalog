@@ -16,4 +16,7 @@ unit "table" {
 }
 ```
 
+Optional `global_secondary_indexes` (v1.1.0): a list of `{ name, hash_key, range_key, projection_type, non_key_attributes }`.
+List each index key in `attributes` too. Items missing an index's keys are left out of it (a sparse index).
+
 Outputs: `dynamodb_table_id`, `dynamodb_table_arn`.
