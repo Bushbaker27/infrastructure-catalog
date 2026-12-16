@@ -65,7 +65,8 @@ inputs = {
         { Effect = "Allow", Action = [for a in local.bucket_actions : a if a != "s3:ListBucket"], Resource = "${dependency.bucket.outputs.s3_bucket_arn}/*" },
       ] : [],
       local.has_table ? [
-        { Effect = "Allow", Action = local.table_actions, Resource = dependency.table.outputs.dynamodb_table_arn },
+        # The table and its indexes: Query on an index is authorized against table/<name>/index/<index>.
+        { Effect = "Allow", Action = local.table_actions, Resource = [dependency.table.outputs.dynamodb_table_arn, "${dependency.table.outputs.dynamodb_table_arn}/index/*"] },
       ] : [],
     )
   }) : null
