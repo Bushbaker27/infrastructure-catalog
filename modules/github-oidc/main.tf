@@ -36,13 +36,31 @@ module "plan" {
       effect = "Deny"
       actions = [
         "dynamodb:GetItem", "dynamodb:BatchGetItem", "dynamodb:Query", "dynamodb:Scan", "dynamodb:GetRecords",
-        "kms:Decrypt", "ssm:GetParameter*", "secretsmanager:GetSecretValue",
+        "ssm:GetParameter*", "secretsmanager:GetSecretValue",
         "logs:GetLogEvents", "logs:FilterLogEvents", "logs:StartQuery", "logs:GetQueryResults",
         "cognito-idp:ListUsers", "cognito-idp:ListUsersInGroup", "cognito-idp:AdminGetUser",
       ]
       resources = ["*"]
     }
+    # Only Lambda may decrypt with KMS, so PR code cannot decrypt app data directly.
+    DenyKmsDecryptOutsideLambda = {
+      effect    = "Deny"
+      actions   = ["kms:Decrypt"]
+      resources = ["*"]
+      condition = [{ test = "StringNotLike", variable = "kms:ViaService", values = ["lambda.*.amazonaws.com"] }]
+    }
+    # Lambda returns function environment variables only if the caller can decrypt the aws/lambda key.
+    AllowLambdaEnvDecrypt = {
+      actions   = ["kms:Decrypt"]
+      resources = [data.aws_kms_alias.lambda.target_key_arn]
+      condition = [{ test = "StringLike", variable = "kms:ViaService", values = ["lambda.*.amazonaws.com"] }]
+    }
   }
+}
+
+# AWS-managed key that encrypts Lambda environment variables (one per account and region).
+data "aws_kms_alias" "lambda" {
+  name = "alias/aws/lambda"
 }
 
 module "apply" {
