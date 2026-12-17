@@ -53,7 +53,15 @@ module "cdn" {
         custom_origin_config = { http_port = 80, https_port = 443, origin_protocol_policy = "https-only" }
       }
     } : {},
+    local.media ? {
+      media = {
+        domain_name               = var.media.bucket_regional_domain_name
+        origin_access_control_key = "s3"
+      }
+    } : {},
   )
+
+  logging_config = var.log_bucket == null ? null : { bucket = var.log_bucket, prefix = "cloudfront/", include_cookies = false }
 
   cloudfront_functions = merge(
     var.spa_fallback ? { "${var.name}-spa" = { comment = "SPA fallback to /index.html", code = file("${path.module}/functions/spa.js") } } : {},
@@ -71,7 +79,7 @@ module "cdn" {
   }
 
   # Same-origin API: no CORS, no preflights, no separate api.<domain> certificate or records.
-  ordered_cache_behavior = local.api ? [{
+  ordered_cache_behavior = concat(local.api ? [{
     path_pattern               = "/api/*"
     target_origin_id           = "api"
     viewer_protocol_policy     = "https-only"
@@ -81,7 +89,19 @@ module "cdn" {
     origin_request_policy_id   = "b689b0a8-53d0-40ab-baf2-68738e2966ac" # AWS managed "AllViewerExceptHostHeader": forwards Authorization
     response_headers_policy_id = local.security_headers
     function_association       = { viewer-request = { function_key = "${var.name}-api" } }
-  }] : []
+    }] : [],
+    # Private media: CloudFront checks the signed cookies before serving, from cache or the bucket.
+    [for p in try(var.media.path_patterns, []) : {
+      path_pattern               = p
+      target_origin_id           = "media"
+      viewer_protocol_policy     = "https-only"
+      allowed_methods            = ["GET", "HEAD"]
+      cached_methods             = ["GET", "HEAD"]
+      cache_policy_id            = "658327ea-f89d-4fab-a63d-7e88639e58f6" # AWS managed "CachingOptimized"
+      response_headers_policy_id = local.security_headers
+      trusted_key_groups         = [aws_cloudfront_key_group.media[0].id]
+    }],
+  )
 
   aliases = local.custom ? [var.domain.name] : null
   viewer_certificate = local.custom ? {
@@ -96,6 +116,7 @@ module "cdn" {
 locals {
   custom           = var.domain != null
   api              = var.api_endpoint != null
+  media            = var.media != null
   security_headers = "67f7725c-6f97-4210-82d7-5512b31e9d03" # AWS managed "SecurityHeadersPolicy": HSTS, nosniff, frame DENY, referrer
 }
 
@@ -125,4 +146,35 @@ resource "aws_route53_record" "site" {
     zone_id                = module.cdn.cloudfront_distribution_hosted_zone_id
     evaluate_target_health = false
   }
+}
+
+# Signed-cookie key for media. The app signs with the private key from SSM; CloudFront checks with the public key.
+# shortcut: the private key is also in Terraform state (encrypted, private bucket); replace tls_private_key.media to
+# rotate it if the state is ever exposed.
+resource "tls_private_key" "media" {
+  count     = local.media ? 1 : 0
+  algorithm = "RSA"
+  rsa_bits  = 2048 # CloudFront accepts RSA 2048 for signing keys
+}
+
+resource "aws_cloudfront_public_key" "media" {
+  count       = local.media ? 1 : 0
+  name_prefix = "${var.name}-media-"
+  encoded_key = tls_private_key.media[0].public_key_pem
+  lifecycle {
+    create_before_destroy = true
+  }
+}
+
+resource "aws_cloudfront_key_group" "media" {
+  count = local.media ? 1 : 0
+  name  = "${var.name}-media"
+  items = [aws_cloudfront_public_key.media[0].id]
+}
+
+resource "aws_ssm_parameter" "media_key" {
+  count = local.media ? 1 : 0
+  name  = "/${var.name}/media-signing-key"
+  type  = "SecureString" # AWS managed aws/ssm key: readers need only ssm:GetParameter
+  value = jsonencode({ keyPairId = aws_cloudfront_public_key.media[0].id, privateKey = tls_private_key.media[0].private_key_pem })
 }

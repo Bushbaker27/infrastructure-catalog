@@ -17,5 +17,6 @@ PATH. arm64, 30-day log retention.
 | `table_path` | no | Path to a `dynamodb-table` unit; sets `TABLE`. |
 | `table_actions` | no | Granted on that table and its indexes. Default `["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"]`. |
 | `allow_api_gateway` | no | Let HTTP APIs in this account invoke the function. |
+| `policy_statements` | no | More permissions, in the module's `policy_statements` map format, e.g. `{ key = { effect = "Allow", actions = ["ssm:GetParameter"], resources = ["arn:aws:ssm:<region>:<account>:parameter/x"] } }`. |
 
 Outputs: the module's, e.g. `lambda_function_arn`, `lambda_function_name`.

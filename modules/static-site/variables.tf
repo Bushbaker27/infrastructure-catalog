@@ -24,6 +24,21 @@ variable "spa_fallback" {
   default     = false
 }
 
+variable "media" {
+  description = "Optional private bucket served on this domain at path_patterns (e.g. [\"/users/*\"]; an object's URL path is its key), readable only with CloudFront signed cookies. A signing key is generated; its id and private key are kept in the SSM SecureString /<name>/media-signing-key. The bucket's policy must allow this account's CloudFront to read (see README)."
+  type = object({
+    bucket_regional_domain_name = string
+    path_patterns               = list(string)
+  })
+  default = null
+}
+
+variable "log_bucket" {
+  description = "Optional bucket domain name (<bucket>.s3.amazonaws.com) for CloudFront standard logs, under cloudfront/. The bucket needs ACLs enabled (object_ownership = BucketOwnerPreferred) and should expire its objects."
+  type        = string
+  default     = null
+}
+
 variable "api_endpoint" {
   description = "Optional HTTP API endpoint (https://<id>.execute-api.<region>.amazonaws.com) to serve under /api/* on the site's own domain. The /api prefix is stripped, so the API's routes stay /photos etc."
   type        = string

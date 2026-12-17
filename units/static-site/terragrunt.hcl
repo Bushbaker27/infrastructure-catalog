@@ -20,10 +20,29 @@ dependency "api" {
   mock_outputs = { api_endpoint = "https://mock.execute-api.us-east-1.amazonaws.com" }
 }
 
+# Optional private media (an s3-bucket unit) at media_paths, e.g. ["/users/*", "/thumbs/*"], behind signed cookies.
+dependency "media" {
+  enabled      = try(values.media_bucket_path, null) != null
+  config_path  = try(values.media_bucket_path, "../media")
+  mock_outputs = { s3_bucket_bucket_regional_domain_name = "mock.s3.us-east-1.amazonaws.com" }
+}
+
+# Optional bucket (an s3-bucket unit with ACLs enabled) for CloudFront standard logs.
+dependency "logs" {
+  enabled      = try(values.log_bucket_path, null) != null
+  config_path  = try(values.log_bucket_path, "../logs")
+  mock_outputs = { s3_bucket_bucket_domain_name = "mock.s3.amazonaws.com" }
+}
+
 inputs = {
   name         = "${include.root.locals.account_id}-${values.name}"
   price_class  = try(values.price_class, "PriceClass_100")
   domain       = try(values.domain, null)
   spa_fallback = try(values.spa_fallback, false)
   api_endpoint = try(dependency.api.outputs.api_endpoint, null)
+  media = try(values.media_bucket_path, null) == null ? null : {
+    bucket_regional_domain_name = dependency.media.outputs.s3_bucket_bucket_regional_domain_name
+    path_patterns               = values.media_paths
+  }
+  log_bucket = try(dependency.logs.outputs.s3_bucket_bucket_domain_name, null)
 }
