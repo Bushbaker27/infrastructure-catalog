@@ -71,6 +71,11 @@ inputs = {
     )
   }) : null
 
+  # Optional: more permissions, in the module's policy_statements format, e.g.
+  # { key = { effect = "Allow", actions = ["ssm:GetParameter"], resources = ["arn:aws:ssm:...:parameter/x"] } }
+  attach_policy_statements = length(try(values.policy_statements, {})) > 0
+  policy_statements        = try(values.policy_statements, {})
+
   # shortcut: any HTTP API in this account may invoke the function (avoids a lambda <-> api unit cycle);
   # pin source_arn to the API's execution ARN if an account ever hosts more than one app.
   create_current_version_allowed_triggers = false # publish = false, so there is no version to grant on
