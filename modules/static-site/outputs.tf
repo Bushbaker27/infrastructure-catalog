@@ -13,7 +13,7 @@ output "distribution_id" {
   value       = module.cdn.cloudfront_distribution_id
 }
 
-output "media_key_parameter" {
-  description = "SSM SecureString holding the media signing key: JSON { keyPairId, privateKey } (PKCS#1 PEM). Null without media."
-  value       = try(aws_ssm_parameter.media_key[0].name, null)
+output "media_key_group" {
+  description = "Name of the CloudFront key group that media cookies must be signed for (its first key is the key pair id). Null without media."
+  value       = try(aws_cloudfront_key_group.media[0].name, null)
 }

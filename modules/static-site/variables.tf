@@ -25,10 +25,11 @@ variable "spa_fallback" {
 }
 
 variable "media" {
-  description = "Optional private bucket served on this domain at path_patterns (e.g. [\"/users/*\"]; an object's URL path is its key), readable only with CloudFront signed cookies. A signing key is generated; its id and private key are kept in the SSM SecureString /<name>/media-signing-key. The bucket's policy must allow this account's CloudFront to read (see README)."
+  description = "Optional private bucket served on this domain at path_patterns (e.g. [\"/users/*\"]; an object's URL path is its key), readable only with CloudFront signed cookies made with the private half of public_key_pem (RSA 2048, PEM). The key group is named <name>-media. The bucket's policy must allow this account's CloudFront to read (see README)."
   type = object({
     bucket_regional_domain_name = string
     path_patterns               = list(string)
+    public_key_pem              = string
   })
   default = null
 }

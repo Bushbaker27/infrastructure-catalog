@@ -148,21 +148,15 @@ resource "aws_route53_record" "site" {
   }
 }
 
-# Signed-cookie key for media. The app signs with the private key from SSM; CloudFront checks with the public key.
-# shortcut: the private key is also in Terraform state (encrypted, private bucket); replace tls_private_key.media to
-# rotate it if the state is ever exposed.
-resource "tls_private_key" "media" {
-  count     = local.media ? 1 : 0
-  algorithm = "RSA"
-  rsa_bits  = 2048 # CloudFront accepts RSA 2048 for signing keys
-}
-
+# Signed-cookie key for media: only the public half is here. The private half never touches Terraform (state is
+# readable by plan roles, and refreshing a parameter would read it back): the app keeps it in SSM itself. The app
+# finds the key's id through the key group's fixed name.
 resource "aws_cloudfront_public_key" "media" {
   count       = local.media ? 1 : 0
   name_prefix = "${var.name}-media-"
-  encoded_key = tls_private_key.media[0].public_key_pem
+  encoded_key = var.media.public_key_pem
   lifecycle {
-    create_before_destroy = true
+    create_before_destroy = true # a new key replaces the old one in the group without a gap
   }
 }
 
@@ -170,11 +164,4 @@ resource "aws_cloudfront_key_group" "media" {
   count = local.media ? 1 : 0
   name  = "${var.name}-media"
   items = [aws_cloudfront_public_key.media[0].id]
-}
-
-resource "aws_ssm_parameter" "media_key" {
-  count = local.media ? 1 : 0
-  name  = "/${var.name}/media-signing-key"
-  type  = "SecureString" # AWS managed aws/ssm key: readers need only ssm:GetParameter
-  value = jsonencode({ keyPairId = aws_cloudfront_public_key.media[0].id, privateKey = tls_private_key.media[0].private_key_pem })
 }
