@@ -20,7 +20,8 @@ dependency "api" {
   mock_outputs = { api_endpoint = "https://mock.execute-api.us-east-1.amazonaws.com" }
 }
 
-# Optional private media (an s3-bucket unit) at media_paths, e.g. ["/users/*", "/thumbs/*"], behind signed cookies.
+# Optional private media (an s3-bucket unit) at media_paths, e.g. ["/users/*", "/thumbs/*"], behind signed cookies
+# made with the private half of media_public_key.
 dependency "media" {
   enabled      = try(values.media_bucket_path, null) != null
   config_path  = try(values.media_bucket_path, "../media")
@@ -43,6 +44,7 @@ inputs = {
   media = try(values.media_bucket_path, null) == null ? null : {
     bucket_regional_domain_name = dependency.media.outputs.s3_bucket_bucket_regional_domain_name
     path_patterns               = values.media_paths
+    public_key_pem              = values.media_public_key
   }
   log_bucket = try(dependency.logs.outputs.s3_bucket_bucket_domain_name, null)
 }
