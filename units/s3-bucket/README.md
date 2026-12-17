@@ -15,5 +15,7 @@ incomplete multipart uploads are cleaned up after 7 days. Not `force_destroy`.
 | `cors_site_path` | no | Path to a `static-site` unit; its URL is allowed for CORS. |
 | `extra_cors_origins` | no | More origins, e.g. `http://localhost:5173`. |
 | `archive` | no | `{ prefix = "users/", days = 30 }`: move objects under `prefix` to Glacier Instant Retrieval after `days`. Reads cost $0.03/GB and there is a 90-day minimum charge, so keep often-read objects (thumbnails) outside `prefix`. |
+| `extra_lifecycle_rules` | no | More rules in the module's `lifecycle_rule` format, added after the built-in ones. E.g. tag-filtered transitions: `{ id = "deep", enabled = true, filter = { prefix = "users/", tags = { tier = "deep" } }, transition = [{ days = 0, storage_class = "DEEP_ARCHIVE" }] }`. When rules overlap, S3 applies the transition to the cheapest class. |
+| `extra_inputs` | no | Any other module input, merged last (e.g. `inventory_configuration`). |
 
 Outputs: the module's, e.g. `s3_bucket_id`, `s3_bucket_arn`.

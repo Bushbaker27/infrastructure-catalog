@@ -19,7 +19,7 @@ locals {
   has_cors   = try(values.cors_site_path, null) != null || length(try(values.extra_cors_origins, [])) > 0
 }
 
-inputs = {
+inputs = merge({
   # Account id prefix keeps global bucket names unique.
   bucket                                = "${include.root.locals.account_id}-${values.name}"
   versioning                            = local.versioning ? { enabled = true } : {}
@@ -58,6 +58,8 @@ inputs = {
       filter     = { prefix = try(values.archive.prefix, "") }
       transition = [{ days = try(values.archive.days, 30), storage_class = "GLACIER_IR" }]
     }],
+    # Optional: more rules in the module's lifecycle_rule format (e.g. tag-filtered transitions).
+    try(values.extra_lifecycle_rules, []),
   )
 
   # dependency outputs are not readable from locals, so the origin list is built here.
@@ -71,4 +73,7 @@ inputs = {
     expose_headers  = ["ETag"]
     max_age_seconds = 3000
   }] : []
-}
+  },
+  # Optional: any other module input (e.g. inventory_configuration), merged last.
+  try(values.extra_inputs, {}),
+)
