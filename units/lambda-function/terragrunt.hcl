@@ -36,7 +36,7 @@ locals {
   table_actions  = try(values.table_actions, ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"])
 }
 
-inputs = {
+inputs = merge({
   function_name = values.name
   # A list, not a string: source_path is type any, and a bare path is not a valid HCL expression via TF_VAR_.
   source_path                       = [values.source_dir] # zipped (and requirements.txt installed) by the module
@@ -85,4 +85,7 @@ inputs = {
       source_arn = "arn:aws:execute-api:${local.root.aws_region}:${local.root.account_id}:*/*/*"
     }
   } : {}
-}
+  },
+  # Optional: any other module input (e.g. logging_log_format = "JSON"), merged last.
+  try(values.extra_inputs, {}),
+)
