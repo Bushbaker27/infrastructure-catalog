@@ -40,11 +40,12 @@ inputs = {
   price_class  = try(values.price_class, "PriceClass_100")
   domain       = try(values.domain, null)
   spa_fallback = try(values.spa_fallback, false)
-  api_endpoint = try(dependency.api.outputs.api_endpoint, null)
+  # A disabled dependency still returns its mock_outputs, so check the value, not try().
+  api_endpoint = try(values.api_path, null) == null ? null : dependency.api.outputs.api_endpoint
   media = try(values.media_bucket_path, null) == null ? null : {
     bucket_regional_domain_name = dependency.media.outputs.s3_bucket_bucket_regional_domain_name
     path_patterns               = values.media_paths
     public_key_pem              = values.media_public_key
   }
-  log_bucket = try(dependency.logs.outputs.s3_bucket_bucket_domain_name, null)
+  log_bucket = try(values.log_bucket_path, null) == null ? null : dependency.logs.outputs.s3_bucket_bucket_domain_name
 }
