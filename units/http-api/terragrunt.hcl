@@ -70,14 +70,27 @@ inputs = {
   }
 
   # Explicit routes, not ANY /{proxy+}: a CORS preflight (OPTIONS), if any, must not hit the JWT authorizer.
-  routes = { for route in values.routes : route => {
-    authorization_type = "JWT"
-    authorizer_key     = "cognito"
-    integration = {
-      uri                    = dependency.function.outputs.lambda_function_arn
-      payload_format_version = "2.0"
-    }
-  } }
+  # public_routes (e.g. a webhook that checks its own signature) skip the JWT and get their own, lower throttle.
+  # JWT routes are merged last, so a key in both lists stays signed-in: a typo can't open an app route.
+  routes = merge(
+    { for route in try(values.public_routes, []) : route => {
+      authorization_type     = "NONE"
+      throttling_rate_limit  = try(values.public_throttle_rate, 2)
+      throttling_burst_limit = try(values.public_throttle_burst, 5)
+      integration = {
+        uri                    = dependency.function.outputs.lambda_function_arn
+        payload_format_version = "2.0"
+      }
+    } },
+    { for route in values.routes : route => {
+      authorization_type = "JWT"
+      authorizer_key     = "cognito"
+      integration = {
+        uri                    = dependency.function.outputs.lambda_function_arn
+        payload_format_version = "2.0"
+      }
+    } },
+  )
 
   # Cost guard: the whole API, not per client.
   stage_default_route_settings = {
