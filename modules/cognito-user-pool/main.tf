@@ -101,6 +101,12 @@ module "certificate" {
   validation_method  = "DNS"
 }
 
+resource "aws_cognito_user_group" "this" {
+  for_each     = toset(var.groups)
+  name         = each.key
+  user_pool_id = aws_cognito_user_pool.this.id
+}
+
 resource "aws_cognito_user_pool_domain" "this" {
   domain                = local.custom ? var.custom_domain.name : var.domain_prefix
   certificate_arn       = local.custom ? module.certificate.acm_certificate_arn : null

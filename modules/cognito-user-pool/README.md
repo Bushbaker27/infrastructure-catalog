@@ -10,3 +10,7 @@ resolve, so the zone's owner must give a bare apex a record first (v1's `create_
 module: two pools in one zone both tried to create it).
 
 `deletion_protection` is on. Schema (custom attributes) can only grow.
+
+Optional `groups` creates user groups (free). Members' tokens carry the names in `cognito:groups`, which an app's
+API can check (an admin view, say). Membership stays outside Terraform:
+`aws cognito-idp admin-add-user-to-group --user-pool-id <id> --username <sub> --group-name <group>`.

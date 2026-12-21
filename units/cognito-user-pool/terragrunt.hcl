@@ -20,4 +20,5 @@ inputs = {
   custom_domain     = try(values.custom_domain, null)
   mfa_configuration = try(values.mfa_configuration, "OPTIONAL")
   custom_attributes = try(values.custom_attributes, [])
+  groups            = try(values.groups, [])
 }

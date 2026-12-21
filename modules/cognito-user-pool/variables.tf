@@ -41,3 +41,9 @@ variable "custom_attributes" {
   type        = list(string)
   default     = []
 }
+
+variable "groups" {
+  description = "Group names. Members' access and id tokens carry them in cognito:groups, e.g. for an app's admin check. Membership is managed outside Terraform (aws cognito-idp admin-add-user-to-group)."
+  type        = list(string)
+  default     = []
+}
