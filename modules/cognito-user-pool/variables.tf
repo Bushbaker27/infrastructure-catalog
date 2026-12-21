@@ -47,3 +47,13 @@ variable "groups" {
   type        = list(string)
   default     = []
 }
+
+variable "directory_readers" {
+  description = "IAM role ARNs, in any account, that may assume <name>-directory-reader to list the pool's users (names and emails), e.g. an app's admin view. Empty: no role."
+  type        = list(string)
+  default     = []
+  validation {
+    condition     = alltrue([for a in var.directory_readers : can(regex("^arn:aws:iam::[0-9]{12}:role/.+$", a))])
+    error_message = "Each directory reader is an IAM role ARN."
+  }
+}

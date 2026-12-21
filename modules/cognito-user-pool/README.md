@@ -14,3 +14,7 @@ module: two pools in one zone both tried to create it).
 Optional `groups` creates user groups (free). Members' tokens carry the names in `cognito:groups`, which an app's
 API can check (an admin view, say). Membership stays outside Terraform:
 `aws cognito-idp admin-add-user-to-group --user-pool-id <id> --username <sub> --group-name <group>`.
+
+Optional `directory_readers` (IAM role ARNs, any account) creates `<name>-directory-reader`, which those roles may
+assume to call `cognito-idp:ListUsers` on this pool and nothing else, so an app's admin view can show names and
+emails instead of subs. Output: `directory_reader_role_arn`. The readers still need `sts:AssumeRole` on it themselves.
