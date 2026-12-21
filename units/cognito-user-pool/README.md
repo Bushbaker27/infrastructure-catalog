@@ -2,7 +2,7 @@
 
 ```hcl
 unit "personal_pool" {
-  source = "git::https://github.com/Bushbaker27/infrastructure-catalog.git//units/cognito-user-pool?ref=units/cognito-user-pool/v2.0.0"
+  source = "git::https://github.com/Bushbaker27/infrastructure-catalog.git//units/cognito-user-pool?ref=units/cognito-user-pool/v2.1.0"
   path   = "pools/personal"
   values = {
     name          = "personal"
@@ -11,6 +11,7 @@ unit "personal_pool" {
     clients = {
       photos = { callback_urls = ["https://photos.example.com/", "http://localhost:5173/"] }
     }
+    groups = ["photos-admins"] # optional; tokens of members carry cognito:groups
   }
 }
 ```
