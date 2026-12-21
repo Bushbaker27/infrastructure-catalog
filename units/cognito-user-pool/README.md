@@ -12,6 +12,7 @@ unit "personal_pool" {
       photos = { callback_urls = ["https://photos.example.com/", "http://localhost:5173/"] }
     }
     groups = ["photos-admins"] # optional; tokens of members carry cognito:groups
+    directory_readers = ["arn:aws:iam::111111111111:role/photos-api"] # optional; may assume <name>-directory-reader
   }
 }
 ```

@@ -17,3 +17,8 @@ output "domain_url" {
   description = "Login page base URL."
   value       = local.custom ? "https://${var.custom_domain.name}" : "https://${var.domain_prefix}.auth.${data.aws_region.current.region}.amazoncognito.com"
 }
+
+output "directory_reader_role_arn" {
+  description = "Role the directory_readers assume to list users; null without directory_readers."
+  value       = one(aws_iam_role.directory_reader[*].arn)
+}

@@ -125,3 +125,29 @@ resource "aws_route53_record" "login" {
     evaluate_target_health = false
   }
 }
+
+# Read-only directory access for apps in other accounts. The trust names the reader accounts and limits it to the
+# listed role ARNs by condition, so a reader role doesn't have to exist first (IAM checks principal ARNs exist).
+resource "aws_iam_role" "directory_reader" {
+  count = length(var.directory_readers) > 0 ? 1 : 0
+  name  = "${var.name}-directory-reader"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRole"
+      Principal = { AWS = distinct([for a in var.directory_readers : "arn:aws:iam::${split(":", a)[4]}:root"]) }
+      Condition = { ArnEquals = { "aws:PrincipalArn" = var.directory_readers } }
+    }]
+  })
+}
+
+resource "aws_iam_role_policy" "directory_reader" {
+  count = length(var.directory_readers) > 0 ? 1 : 0
+  name  = "list-users"
+  role  = aws_iam_role.directory_reader[0].id
+  policy = jsonencode({
+    Version   = "2012-10-17"
+    Statement = [{ Effect = "Allow", Action = "cognito-idp:ListUsers", Resource = aws_cognito_user_pool.this.arn }]
+  })
+}

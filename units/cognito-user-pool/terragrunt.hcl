@@ -21,4 +21,5 @@ inputs = {
   mfa_configuration = try(values.mfa_configuration, "OPTIONAL")
   custom_attributes = try(values.custom_attributes, [])
   groups            = try(values.groups, [])
+  directory_readers = try(values.directory_readers, [])
 }
