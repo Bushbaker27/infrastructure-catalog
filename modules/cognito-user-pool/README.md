@@ -23,3 +23,9 @@ Optional `favicon_svg` (the text of a square SVG) gives the login page a tab ico
 one, so this also moves the page to managed login: Cognito's newer default look, for every client of the pool. It
 needs the Essentials (the default for new pools) or Plus plan. Keep the SVG plain: Cognito rejects some attributes,
 such as `role` and `aria-*`.
+
+Optional `background_file` (absolute path of an SVG under 1 MB) replaces the managed login page's background and also
+turns managed login on. CSS animation works; `<image>`, `<use>`, `<animate>` and `xlink` are rejected.
+
+Optional `form_background_file` does the same for the sign-in form. On phones Cognito stretches the form over the whole
+screen, hiding the page background, so this is what shows there. Keep it plain behind the fields.
