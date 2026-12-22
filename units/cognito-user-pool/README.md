@@ -2,7 +2,7 @@
 
 ```hcl
 unit "personal_pool" {
-  source = "git::https://github.com/Bushbaker27/infrastructure-catalog.git//units/cognito-user-pool?ref=units/cognito-user-pool/v2.3.0"
+  source = "git::https://github.com/Bushbaker27/infrastructure-catalog.git//units/cognito-user-pool?ref=units/cognito-user-pool/v2.4.0"
   path   = "pools/personal"
   values = {
     name          = "personal"
@@ -14,6 +14,7 @@ unit "personal_pool" {
     groups = ["photos-admins"] # optional; tokens of members carry cognito:groups
     directory_readers = ["arn:aws:iam::111111111111:role/photos-api"] # optional; may assume <name>-directory-reader
     favicon_svg = file("${get_terragrunt_dir()}/login-favicon.svg") # optional; also switches the page to managed login
+    background_file = "${get_terragrunt_dir()}/login-background.svg" # optional; same
   }
 }
 ```

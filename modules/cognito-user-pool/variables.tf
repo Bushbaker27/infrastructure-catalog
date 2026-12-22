@@ -63,3 +63,9 @@ variable "favicon_svg" {
   type        = string
   default     = null
 }
+
+variable "background_file" {
+  description = "Login page background: absolute path of an SVG under 1 MB, scaled to cover the page. A path, not the text, because Terragrunt passes inputs as environment variables (128 KB at most). Turns on managed login, like favicon_svg. Null: Cognito's default."
+  type        = string
+  default     = null
+}

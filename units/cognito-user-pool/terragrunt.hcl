@@ -23,4 +23,5 @@ inputs = {
   groups            = try(values.groups, [])
   directory_readers = try(values.directory_readers, [])
   favicon_svg       = try(values.favicon_svg, null)
+  background_file   = try(values.background_file, null)
 }
