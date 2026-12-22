@@ -22,4 +22,5 @@ inputs = {
   custom_attributes = try(values.custom_attributes, [])
   groups            = try(values.groups, [])
   directory_readers = try(values.directory_readers, [])
+  favicon_svg       = try(values.favicon_svg, null)
 }
