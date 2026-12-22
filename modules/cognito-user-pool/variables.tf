@@ -57,3 +57,9 @@ variable "directory_readers" {
     error_message = "Each directory reader is an IAM role ARN."
   }
 }
+
+variable "favicon_svg" {
+  description = "Login page tab icon: the text of a square SVG, e.g. file(\"favicon.svg\"). Moves the login page from the classic hosted UI to managed login (a new look), which needs the Essentials or Plus plan. Null: classic, no icon."
+  type        = string
+  default     = null
+}

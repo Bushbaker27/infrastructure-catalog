@@ -111,7 +111,25 @@ resource "aws_cognito_user_pool_domain" "this" {
   domain                = local.custom ? var.custom_domain.name : var.domain_prefix
   certificate_arn       = local.custom ? module.certificate.acm_certificate_arn : null
   user_pool_id          = aws_cognito_user_pool.this.id
-  managed_login_version = 1 # classic hosted UI; version 2 needs a branding resource
+  managed_login_version = var.favicon_svg == null ? 1 : 2 # 1: classic hosted UI, which can't have a favicon
+
+  depends_on = [aws_cognito_managed_login_branding.this] # version 2 needs every client to have a style first
+}
+
+# Cognito's default look with our tab icon.
+resource "aws_cognito_managed_login_branding" "this" {
+  for_each = var.favicon_svg == null ? {} : aws_cognito_user_pool_client.this
+
+  user_pool_id = aws_cognito_user_pool.this.id
+  client_id    = each.value.id
+  settings     = jsonencode({ components = { favicon = { enabledTypes = ["SVG"] } } }) # not Cognito's own .ico
+
+  asset {
+    category   = "FAVICON_SVG"
+    color_mode = "DYNAMIC"
+    extension  = "SVG"
+    bytes      = base64encode(var.favicon_svg)
+  }
 }
 
 resource "aws_route53_record" "login" {

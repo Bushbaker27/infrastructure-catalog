@@ -18,3 +18,8 @@ API can check (an admin view, say). Membership stays outside Terraform:
 Optional `directory_readers` (IAM role ARNs, any account) creates `<name>-directory-reader`, which those roles may
 assume to call `cognito-idp:ListUsers` on this pool and nothing else, so an app's admin view can show names and
 emails instead of subs. Output: `directory_reader_role_arn`. The readers still need `sts:AssumeRole` on it themselves.
+
+Optional `favicon_svg` (the text of a square SVG) gives the login page a tab icon. The classic hosted UI can't have
+one, so this also moves the page to managed login: Cognito's newer default look, for every client of the pool. It
+needs the Essentials (the default for new pools) or Plus plan. Keep the SVG plain: Cognito rejects some attributes,
+such as `role` and `aria-*`.
