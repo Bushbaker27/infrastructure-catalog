@@ -15,6 +15,7 @@ unit "personal_pool" {
     directory_readers = ["arn:aws:iam::111111111111:role/photos-api"] # optional; may assume <name>-directory-reader
     favicon_svg = file("${get_terragrunt_dir()}/login-favicon.svg") # optional; also switches the page to managed login
     background_file = "${get_terragrunt_dir()}/login-background.svg" # optional; same
+    form_background_file = "${get_terragrunt_dir()}/login-form-background.svg" # optional; same, and shows on phones
   }
 }
 ```

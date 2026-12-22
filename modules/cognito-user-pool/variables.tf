@@ -69,3 +69,9 @@ variable "background_file" {
   type        = string
   default     = null
 }
+
+variable "form_background_file" {
+  description = "Sign-in form background: absolute path of an SVG under 1 MB. On phones Cognito stretches the form over the whole screen, so this is all that shows there. Turns on managed login. Null: plain."
+  type        = string
+  default     = null
+}

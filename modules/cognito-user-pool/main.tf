@@ -117,10 +117,11 @@ resource "aws_cognito_user_pool_domain" "this" {
 }
 
 locals {
-  managed_login = var.favicon_svg != null || var.background_file != null
+  backgrounds   = { for k, f in { PAGE_BACKGROUND = var.background_file, FORM_BACKGROUND = var.form_background_file } : k => f if f != null }
+  managed_login = var.favicon_svg != null || length(local.backgrounds) > 0
 }
 
-# Cognito's default look with our tab icon and background.
+# Cognito's default look with our tab icon and backgrounds.
 resource "aws_cognito_managed_login_branding" "this" {
   for_each = local.managed_login ? aws_cognito_user_pool_client.this : {}
 
@@ -129,6 +130,7 @@ resource "aws_cognito_managed_login_branding" "this" {
   settings = jsonencode({ components = merge(
     var.favicon_svg == null ? {} : { favicon = { enabledTypes = ["SVG"] } }, # not Cognito's own .ico
     var.background_file == null ? {} : { pageBackground = { image = { enabled = true } } },
+    var.form_background_file == null ? {} : { form = { backgroundImage = { enabled = true } } },
   ) })
 
   dynamic "asset" {
@@ -142,12 +144,12 @@ resource "aws_cognito_managed_login_branding" "this" {
   }
 
   dynamic "asset" {
-    for_each = var.background_file == null ? [] : [1]
+    for_each = local.backgrounds
     content {
-      category   = "PAGE_BACKGROUND"
+      category   = asset.key
       color_mode = "LIGHT" # the default style's only mode
       extension  = "SVG"
-      bytes      = sensitive(filebase64(var.background_file)) # not secret: keeps the whole image out of plan logs
+      bytes      = sensitive(filebase64(asset.value)) # not secret: keeps the whole image out of plan logs
     }
   }
 }
