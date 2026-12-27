@@ -9,7 +9,7 @@ unit "personal_pool" {
     custom_domain = { name = "login.example.com" } # example.com must already resolve
     after         = ["../../records/example.com"] # the unit that gives the apex a record
     clients = {
-      photos = { callback_urls = ["https://photos.example.com/", "http://localhost:5173/"] }
+      photos = { callback_urls = ["https://photos.example.com/", "http://localhost:5173/"], refresh_token_days = 7 } # days optional, default 30
     }
     groups = ["photos-admins"] # optional; tokens of members carry cognito:groups
     directory_readers = ["arn:aws:iam::111111111111:role/photos-api"] # optional; may assume <name>-directory-reader

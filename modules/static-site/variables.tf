@@ -45,3 +45,19 @@ variable "api_endpoint" {
   type        = string
   default     = null
 }
+
+variable "content_security_policy" {
+  description = "Optional Content-Security-Policy header for the site's own files."
+  type        = string
+  default     = null
+}
+
+variable "api_rate_limit_per_ip" {
+  description = "Optional requests to /api/* one IP address may make in 5 minutes; more get a 429 (WAF). Costs $6 a month plus $0.60 per million requests to the whole site. Null: no WAF, no charge."
+  type        = number
+  default     = null
+  validation {
+    condition     = var.api_rate_limit_per_ip == null || try(var.api_rate_limit_per_ip >= 10, false)
+    error_message = "WAF's lowest rate limit is 10."
+  }
+}

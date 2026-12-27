@@ -15,6 +15,8 @@ Upload the build output yourself (`aws s3 sync`) and invalidate `distribution_id
 | `domain` | `object({ name, zone_name })` | `null` | Custom domain; zone must be in this account (`zone_name` defaults to `name`). Adds a us-east-1 certificate and A/AAAA aliases. |
 | `spa_fallback` | `bool` | `false` | Serve `/index.html` for paths without a file extension (client-side routing), via a CloudFront Function on the S3 behavior only. |
 | `api_endpoint` | `string` | `null` | HTTP API to serve at `/api/*` on the same domain (prefix stripped, no caching, all headers but Host forwarded). The frontend calls `/api/...`, so no CORS. |
+| `content_security_policy` | `string` | `null` | `Content-Security-Policy` for the site's own files. Media always gets one that stops an uploaded file from running as the site. |
+| `api_rate_limit_per_ip` | `number` | `null` | Requests to `/api/*` per IP per 5 minutes; more get a 429. Adds WAF: **$6 a month plus $0.60 per million requests** to the whole site. |
 
 | Output | Description |
 |--------|-------------|
