@@ -1,38 +1,34 @@
 name: "SemVer Tagging"
-run-name: "📌 Versions for PR #${{ github.event.pull_request.number }}"
+run-name: "📌 Versions for ${{ github.event.pull_request.number && format('PR #{0}', github.event.pull_request.number) || github.sha }}"
 
 # PRs: every changed modules/<x>, units/<x>, stacks/<x> must bump its version.txt to an unreleased version.
-# Merge: tags <type>/<name>/<version> plus a floating <type>/<name>/v<major>.
+# main: tags every version that has none, <type>/<name>/<version>, and moves the floating <type>/<name>/v<major>.
 on:
   pull_request:
-    types: [opened, synchronize, reopened, closed]
+  push:
+    branches: [main]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   version:
-    if: ${{ github.event.action != 'closed' || github.event.pull_request.merged }}
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-          ref: ${{ github.event.pull_request.merged && github.event.pull_request.merge_commit_sha || github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
 
-      - name: "🔍 Verify and tag"
+      - name: "🔍 Verify"
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          MERGED: ${{ github.event.pull_request.merged }}
-          PR: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
-          # On merge the head branch is already deleted (delete_branch_on_merge), so HEAD_SHA is
-          # unreachable; diff the checked-out squash commit against its parent instead.
-          range="${BASE_SHA}...${HEAD_SHA}"
-          [[ "$MERGED" == "true" ]] && range="HEAD^...HEAD"
-          changed=$(git diff --name-only "$range" -- modules units stacks)
+          changed=$(git diff --name-only "${BASE_SHA}...${HEAD_SHA}" -- modules units stacks)
           dirs=$(grep -E '^(modules|units|stacks)/[^/]+/.+\.(tf|hcl|txt|sh|tpl|json|yaml)$' <<<"$changed" \
             | cut -d/ -f1-2 | sort -u || true)
           [[ -n "$dirs" ]] || { echo "No catalog components changed."; exit 0; }
@@ -43,29 +39,46 @@ jobs:
             version=$(tr -d '[:space:]' < "$dir/version.txt")
             if [[ ! "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
               echo "::error file=$dir/version.txt::'$version' is not vMAJOR.MINOR.PATCH"; errors=1
-            elif [[ "$MERGED" != "true" ]] && git rev-parse -q --verify "refs/tags/$dir/$version" >/dev/null; then
+            elif git rev-parse -q --verify "refs/tags/$dir/$version" >/dev/null; then
               echo "::error file=$dir/version.txt::$dir changed but $dir/$version is already released. Bump version.txt."; errors=1
             fi
           done
           (( errors == 0 )) || exit 1
-          [[ "$MERGED" == "true" ]] || { echo "Versions OK:"; echo "$dirs"; exit 0; }
+          echo "Versions OK:"; echo "$dirs"
 
+  tag:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    # Only the owner and this deploy key may create tags (ruleset "tags"). The key is in an environment that only
+    # main can use, so a workflow changed on another branch can't read it.
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ssh-key: ${{ secrets.TAG_DEPLOY_KEY }}
+
+      - name: "📌 Tag new versions"
+        run: |
+          set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # Re-runnable: existing tags are skipped, and everything goes up in one atomic push,
           # so a failed push leaves no half-tagged release.
           refs=()
-          for dir in $dirs; do
-            [[ -d "$dir" ]] || continue
-            version=$(tr -d '[:space:]' < "$dir/version.txt")
+          for file in {modules,units,stacks}/*/version.txt; do
+            [[ -f "$file" ]] || continue
+            dir="${file%/version.txt}"
+            version=$(tr -d '[:space:]' < "$file")
+            git rev-parse -q --verify "refs/tags/$dir/$version" >/dev/null && continue
             major="${version%%.*}"
-            if git rev-parse -q --verify "refs/tags/$dir/$version" >/dev/null; then
-              echo "::notice::$dir/$version already exists, skipping."
-              continue
-            fi
-            git tag -a "$dir/$version" -m "Release $dir/$version via PR #$PR"
+            git tag -a "$dir/$version" -m "Release $dir/$version"
+            refs+=("refs/tags/$dir/$version")
+            # An older commit's run that finishes late must not move the floating tag back.
+            newest=$(git tag -l "$dir/$major.*" | sort -V | tail -1)
+            [[ "$newest" == "$dir/$version" ]] || continue
             git tag -f -a "$dir/$major" -m "Floating $dir/$major -> $dir/$version"
-            refs+=("refs/tags/$dir/$version" "+refs/tags/$dir/$major")
+            refs+=("+refs/tags/$dir/$major")
           done
           (( ${#refs[@]} > 0 )) || { echo "Nothing new to tag."; exit 0; }
           for attempt in 1 2 3; do

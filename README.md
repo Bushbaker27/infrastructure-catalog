@@ -21,7 +21,8 @@ stacks/    # Compositions of units.
 ## Versioning
 
 Every component has a `version.txt` (`vMAJOR.MINOR.PATCH`). A PR that changes a component must bump it.
-`.github/workflows/semver_tagging.yml` checks this on the PR, then tags on merge:
+`.github/workflows/semver_tagging.yml` checks this on the PR, then tags on merge (only it and the owner can create
+tags, and only the owner can merge):
 
 - `units/dummy/v1.2.0`: exact, what live repos pin
 - `units/dummy/v1`: floating major, moved on every release

@@ -13,6 +13,8 @@ Wraps [`modules/static-site`](../../modules/static-site). Bucket name is `<accou
 | `media_paths` | with media | Path patterns served from it, e.g. `["/users/*", "/thumbs/*"]`. The URL path is the object key. |
 | `media_public_key` | with media | RSA 2048 public key (PEM) for the signed cookies. Keep the private half out of Terraform (see below). |
 | `log_bucket_path` | no | Path to an `s3-bucket` unit for CloudFront standard logs (`cloudfront/`). Give it `extra_inputs = { control_object_ownership = true, object_ownership = "BucketOwnerPreferred" }` (logs are written with ACLs) and an `expiration_days`. |
+| `content_security_policy` | no | `Content-Security-Policy` header for the site's own files. |
+| `api_rate_limit_per_ip` | no | Requests to `/api/*` one IP may make in 5 minutes. Adds WAF: **$6 a month plus $0.60 per million requests**. |
 | `after` | no | Unit paths to apply first, e.g. `["../zone"]`. |
 
 Outputs: `url`, `bucket_name`, `distribution_id`, `media_key_group`.

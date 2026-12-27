@@ -69,7 +69,7 @@ resource "aws_cognito_user_pool_client" "this" {
   write_attributes                     = ["email"] # custom attributes are set by admins only
   access_token_validity                = 60
   id_token_validity                    = 60
-  refresh_token_validity               = 30
+  refresh_token_validity               = each.value.refresh_token_days
   token_validity_units {
     access_token  = "minutes"
     id_token      = "minutes"

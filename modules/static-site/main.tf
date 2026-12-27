@@ -30,6 +30,7 @@ module "cdn" {
   default_root_object = "index.html"
   price_class         = var.price_class
   http_version        = "http2and3"
+  web_acl_id          = one(aws_wafv2_web_acl.this[*].arn)
 
   origin_access_control = {
     s3 = {
@@ -74,7 +75,7 @@ module "cdn" {
     allowed_methods            = ["GET", "HEAD"]
     cached_methods             = ["GET", "HEAD"]
     cache_policy_id            = "658327ea-f89d-4fab-a63d-7e88639e58f6" # AWS managed "CachingOptimized"
-    response_headers_policy_id = local.security_headers
+    response_headers_policy_id = var.content_security_policy == null ? local.security_headers : aws_cloudfront_response_headers_policy.this["site"].id
     function_association       = var.spa_fallback ? { viewer-request = { function_key = "${var.name}-spa" } } : null
   }
 
@@ -98,7 +99,7 @@ module "cdn" {
       allowed_methods            = ["GET", "HEAD"]
       cached_methods             = ["GET", "HEAD"]
       cache_policy_id            = "658327ea-f89d-4fab-a63d-7e88639e58f6" # AWS managed "CachingOptimized"
-      response_headers_policy_id = local.security_headers
+      response_headers_policy_id = aws_cloudfront_response_headers_policy.this["media"].id
       trusted_key_groups         = [aws_cloudfront_key_group.media[0].id]
     }],
   )
@@ -109,6 +110,91 @@ module "cdn" {
     ssl_support_method  = "sni-only"
     } : {
     cloudfront_default_certificate = true
+  }
+}
+
+# The managed policy's headers plus a Content-Security-Policy, which it doesn't have. Free.
+resource "aws_cloudfront_response_headers_policy" "this" {
+  for_each = merge(
+    var.content_security_policy == null ? {} : { site = var.content_security_policy },
+    # Files people upload, on the site's own domain: opened directly, an SVG or HTML file must not run as the site.
+    # Ignored where a page embeds them (<img>, <video>).
+    local.media ? { media = "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox" } : {},
+  )
+  name = "${var.name}-${each.key}"
+
+  security_headers_config {
+    content_security_policy {
+      content_security_policy = each.value
+      override                = true
+    }
+    content_type_options { override = true }
+    frame_options {
+      frame_option = "SAMEORIGIN"
+      override     = false
+    }
+    referrer_policy {
+      referrer_policy = "strict-origin-when-cross-origin"
+      override        = false
+    }
+    strict_transport_security {
+      access_control_max_age_sec = 31536000
+      override                   = false
+    }
+  }
+}
+
+# Optional per-IP limit. WAF bills $5 a month for the web ACL, $1 for the rule and $0.60 per million requests to the
+# whole site, blocked ones too.
+resource "aws_wafv2_web_acl" "this" {
+  count  = var.api_rate_limit_per_ip == null ? 0 : 1
+  name   = var.name
+  scope  = "CLOUDFRONT"
+  region = "us-east-1" # CloudFront requirement
+
+  default_action {
+    allow {}
+  }
+
+  rule {
+    name     = "api-per-ip"
+    priority = 0
+    action {
+      block {
+        custom_response { response_code = 429 }
+      }
+    }
+    statement {
+      rate_based_statement {
+        limit                 = var.api_rate_limit_per_ip
+        evaluation_window_sec = 300
+        aggregate_key_type    = "IP"
+        scope_down_statement {
+          byte_match_statement {
+            search_string         = "/api/"
+            positional_constraint = "STARTS_WITH"
+            field_to_match {
+              uri_path {}
+            }
+            text_transformation {
+              priority = 0
+              type     = "NONE"
+            }
+          }
+        }
+      }
+    }
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "${var.name}-api-per-ip"
+      sampled_requests_enabled   = true
+    }
+  }
+
+  visibility_config {
+    cloudwatch_metrics_enabled = true
+    metric_name                = var.name
+    sampled_requests_enabled   = true
   }
 }
 

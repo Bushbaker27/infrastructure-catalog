@@ -6,8 +6,9 @@ variable "name" {
 variable "clients" {
   description = "One app client per app: { <app> = { callback_urls = [...] } }. Sign-in and sign-out return to callback_urls."
   type = map(object({
-    callback_urls = list(string)
-    scopes        = optional(list(string), ["openid", "email"])
+    callback_urls      = list(string)
+    scopes             = optional(list(string), ["openid", "email"])
+    refresh_token_days = optional(number, 30) # longest a sign-in lasts without signing in again
   }))
   validation {
     condition     = alltrue([for c in values(var.clients) : length(c.callback_urls) > 0])
